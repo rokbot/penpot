@@ -168,8 +168,19 @@
      ptk/WatchEvent
      (watch [_ state _]
        (let [selected       (dsh/lookup-selected state)
-             count-selected (count selected)
-             first-selected (first selected)
+             count-selected (count selected)]
+          (if (zero? count-selected)
+            (let [page-id (:current-page-id state)
+                  objects (dsh/lookup-page-objects state page-id)
+                  first   (->> (cfh/get-immediate-children objects uuid/zero)
+                               (remove :hidden)
+                               (remove :blocked)
+                                first :id)]
+                  (if (some? first)
+                  (rx/of (select-shape first))
+                  (rx/empty)))
+
+             (let [first-selected (first selected)
              page-id        (:current-page-id state)
              objects        (dsh/lookup-page-objects state page-id)
              current        (get objects first-selected)
@@ -189,7 +200,9 @@
            (rx/of (select-shape sibling))
 
            (> count-selected 1)
-           (rx/of (select-shape first-selected))))))))
+           (rx/of (select-shape first-selected))
+            :else
+           (rx/empty)))))))))
 
 (defn select-next-shape
   ([]
@@ -204,8 +217,7 @@
                  first    (->> (cfh/get-immediate-children objects uuid/zero)
                                (remove :hidden)
                                (remove :blocked)
-                               first
-                               :id)]
+                               last :id)]
              (if (some? first)
                (rx/of (select-shape first))
                (rx/empty)))
